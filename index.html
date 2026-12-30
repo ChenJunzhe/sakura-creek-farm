@@ -1,0 +1,425 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>樱溪农场</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#253b29;overflow:hidden;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--b:max(16px,env(safe-area-inset-bottom));--u:clamp(12px,2.4vmin,20px);font:bold var(--u) "Microsoft YaHei",sans-serif;color:#5a2b1e}
+canvas,button,#pad,header{position:absolute}#world{width:100%;height:100%;image-rendering:pixelated}
+button,header{display:flex;align-items:center;justify-content:center;font:inherit;color:inherit;border:3px solid #572a20;border-radius:9px;background:#ffdb8b;box-shadow:inset 0 3px #ffefb0,inset 0 -4px #e39649,inset 0 0 0 2px #edac58,0 3px #763822,0 5px #31141f42;text-shadow:0 1px #fff0ac;gap:.47em;padding:0 .8em;height:2.8em}
+button{cursor:pointer;right:var(--r)}button:active{transform:translateY(3px)}button:focus-visible{outline:3px solid white}
+header,#full{top:max(14px,env(safe-area-inset-top))}header{left:var(--l);letter-spacing:.09em}svg{width:1.55em;height:1.55em;fill:currentColor;shape-rendering:crispEdges}
+#full{width:2.8em;padding:0;min-height:40px;min-width:40px}
+#swap{bottom:calc(var(--b) + 8px);height:3.6em;min-height:52px;padding-left:.45em;gap:.45em;font-size:max(14px,var(--u))}
+#face{position:static;width:2.45em;height:2.45em;image-rendering:pixelated}
+#pad{bottom:var(--b);left:var(--l);width:clamp(98px,24vmin,164px);aspect-ratio:1;border-radius:50%;background:#50281975;border:3px solid #fff2b4ce;box-shadow:0 0 0 3px #41251e94,inset 0 0 0 4px #562c204a;cursor:grab}
+#pad i{position:absolute;inset:6%;clip-path:polygon(50% 0,58% 10%,42% 10%);background:#fff5c7}
+#stick{position:absolute;inset:27%;border:3px solid #653625;border-radius:50%;background:#ffdb8b;box-shadow:inset 0 4px #fff0bf,inset 0 -5px #df9349,0 4px #542e2399}
+#tip{display:none}
+@media(orientation:portrait){#tip{display:block;position:absolute;top:70px;width:100%;text-align:center;color:white;text-shadow:1px 2px 2px #261b13;font-size:15px;pointer-events:none}}
+#swap{bottom:auto;top:max(14px,env(safe-area-inset-top));right:calc(var(--r) + max(52px,3.5em));height:3em;min-height:42px;font-size:max(14px,var(--u))}
+#actions,#more{position:absolute;right:var(--r);bottom:var(--b);display:flex;gap:9px;font-size:clamp(14px,2.65vmin,19px)}
+#actions button,#more button{position:static;min-height:44px;padding:0 .78em}
+#more{bottom:calc(var(--b) + max(55px,3.5em));display:grid;grid-template-columns:repeat(2,1fr)}
+#more[hidden]{display:none}
+#hold{background:#ffb492;box-shadow:inset 0 3px #ffdfaf,inset 0 -4px #df7150,0 3px #763822}
+#msg{position:absolute;top:16px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fffadd;background:#3b201dd9;padding:.55em 1em;border-radius:7px;pointer-events:none}
+#msg:empty{display:none}
+@media(max-width:730px){#msg{top:64px}#actions{gap:5px}#actions button{padding:0 .5em}}
+@media(orientation:portrait){#actions{display:grid;grid-template-columns:1fr 1fr}#more{bottom:132px}#tip{top:100px}}
+@media(max-height:430px){#pad{width:93px}header{font-size:14px}}
+</style>
+<canvas id="world"></canvas>
+<header><svg viewBox="0 0 20 20"><path fill="#bf5e20" d="M9 0h2v3H9zM9 17h2v3H9zM0 9h3v2H0zM17 9h3v2h-3zM3 3h2v2H3zM15 3h2v2h-2zM3 15h2v2H3zM15 15h2v2h-2zM7 4h6v2h2v2h1v5h-2v2h-2v1H8v-1H6v-2H4V8h1V6h2z"/><path fill="#ffb518" d="M7 6h6v2h1v5h-2v1H8v-1H6V8h1z"/><path fill="#fff9af" d="M7 8h2V7h2v2H9v2H7z"/></svg>樱溪农场</header>
+<button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 20 20"><path d="M2 2h6v2H4v4H2zM12 2h6v6h-2V4h-4zM2 12h2v4h4v2H2zM16 12h2v6h-6v-2h4z"/></svg></button>
+<div id="pad" aria-label="移动摇杆"><i></i><i style="transform:rotate(90deg)"></i><i style="transform:rotate(180deg)"></i><i style="transform:rotate(270deg)"></i><div id="stick"></div></div>
+<button id="swap" title="切换角色 (Q)"><canvas id="face" width="32" height="32"></canvas><svg viewBox="0 0 20 20"><path d="M2 5h11V2l5 4-5 4V7H2zM18 13H7v-3l-5 4 5 4v-3h11z"/></svg><span>切换角色</span></button>
+<div id="tip">横屏体验更好</div>
+<div id="actions"><button id="hold">牵手</button><button id="heart">比心</button><button id="swing">坐秋千</button><button id="extra">互动 ▴</button></div>
+<div id="more" hidden><button id="hug">抱抱</button><button id="flower">送花</button><button id="dance">双人舞</button><button id="call">叫过来</button></div>
+<div role="status" id="msg"></div>
+<script>
+let $=id=>document.getElementById(id),world=$('world'),ctx=world.getContext('2d'),pad=$('pad'),stick=$('stick'),swap=$('swap'),full=$('full')
+let who=0,keys=new Set(),joy=[0,0],pointer=null,flash=-1,last=0
+let pics=['farm','boy','girl','boyIdle','girlIdle','b','g','牵手/down','牵手/left','牵手/up','牵手/right','互动/hug','互动/chest','互动/flower0','互动/flower1','互动/dance0','互动/dance1','互动/dance2','互动/sit0','互动/sit1','互动/push0','互动/push1'].map(n=>{let a=new Image;a.src=n+'.png';return a})
+const clamp=(a,l,h)=>Math.max(l,Math.min(a,h))
+function resize(){let r=Math.min(2,devicePixelRatio);world.width=innerWidth*r;world.height=innerHeight*r;ctx.imageSmoothingEnabled=false}
+resize();addEventListener('resize',resize)
+function portrait(){let c=$('face').getContext('2d');c.clearRect(0,0,32,32);c.imageSmoothingQuality="high";c.drawImage(pics[6-who],225,who?54:3,636,636,0,0,32,32);swap.ariaLabel=who?'切换到男生':'切换到女生'}
+swap.onclick=change
+if(!document.fullscreenEnabled)full.hidden=true,full.style.display='none'
+full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen();await screen.orientation?.lock?.('landscape')}}catch{}}
+document.onfullscreenchange=()=>{full.title=full.ariaLabel=document.fullscreenElement?'退出全屏':'全屏'}
+function move(e){if(pointer!==e.pointerId)return;let r=pad.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,m=Math.hypot(a,b),z=r.width*.28,k=Math.max(m,z);joy=m<6?[0,0]:[a/k,b/k];stick.style.transform='translate('+joy[0]*z+'px,'+joy[1]*z+'px)'}
+pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e)}
+pad.onpointermove=move
+function stop(){pointer=null;joy=[0,0];stick.style.transform='none'}
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===pointer)stop()}
+onkeydown=e=>{if(e.code==='KeyQ'&&!e.repeat)change();keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault()}
+onkeyup=e=>keys.delete(e.code)
+onblur=()=>{keys.clear();stop()};document.onvisibilitychange=onblur
+function free(a,b){
+ if(a<65||a>1614||b>859||b<209)return false
+ if(b>=486&&b<=522)return true
+ if(a>1300&&a<1574||a>=1574&&(b<400||b>556))return false
+ if(b>538&&(a<422||a>1275||b>806&&(a<400||a>535&&a<755||a>1030)))return false
+ if(a<390&&b<411||a<620&&b<383&&!(a>406&&a<461&&b>329)||a<700&&b<315)return false
+ if(a>738&&a<1022&&b<305||a>1160&&b<236)return false
+ return true
+}
+const people=[{x:764,y:516},{x:900,y:516}].map((p,id)=>({...p,id,dir:0,step:0,moving:false,path:[]}))
+const me=()=>people[who],other=()=>people[1-who],dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+let duration=0,pending=null,seatAge=0,landing=null,joinAge=1,releaseAge=1
+const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function requestAction(fn){
+ if(act&&!reduced.matches){
+ pending=fn
+ const elapsed=duration-time
+ time=Math.min(time,act==='push'?.15:Math.min(elapsed,.36))
+ duration=elapsed+time
+ pushDelay=0
+ if(time>0)return
+ cancel()
+ }
+ fn()
+}
+let giver=0,pushDelay=0
+let joined=false,rider=null,task=null,act='',time=0,force=0,phase=0,cx=764,cy=516,timer,view={}
+const more=$('more'),names=['男生','女生']
+function msg(s){clearTimeout(timer);$('msg').textContent=s;timer=setTimeout(()=>$('msg').textContent='',1900)}
+function ui(){
+ $('hold').textContent=joined?'松手':'牵手'
+ $('swing').textContent=rider===me()?'下秋千':rider?'推秋千':'坐秋千'
+ $('swap').querySelector('span').textContent='切换视角'
+ more.hidden=true
+}
+function change(){who=1-who;portrait();ui();msg(names[who]+'视角')}
+function cancel(){pending=null;pushDelay=0;task=null;act='';time=0;people.forEach(p=>p.path=[]);ui()}
+function descend(){if(rider){landing={id:rider.id,age:0,angle:.235*force*Math.sin(phase)};Object.assign(rider,{x:976,y:317,dir:0});rider=null;force=0;phase=0}ui()}
+// Shortest path over a grid with a narrow traversable strip across the bridge.
+// Keep only bends required by obstacles. Lock facing for each straight leg.
+function clearLeg(a,b){
+ const n=Math.ceil(dist(a,b))
+ for(let i=1;i<n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false
+ return free(b.x,b.y)
+}
+function legs(p,path){
+ const result=[]
+ let from=p
+ for(let i=0;i<path.length;){
+ let j=path.length-1
+ while(j>=i&&!clearLeg(from,path[j]))j--
+ if(j<i)return null
+ const to=path[j],dx=to.x-from.x,dy=to.y-from.y
+ if(dist(from,to)>.001)result.push({x:to.x,y:to.y,dir:facing(dx,dy)})
+ from=to;i=j+1
+ }
+ return result
+}
+function route(p,x,y){
+ if(clearLeg(p,{x,y}))return legs(p,[{x,y}])
+ const key=(a,b)=>a+b*2048,queue=[{x:Math.round(p.x/8)*8,y:Math.round(p.y/8)*8}],seen=new Set()
+ for(let k=0;k<queue.length;k++){
+ let q=queue[k]
+ if(Math.hypot(q.x-x,q.y-y)<9){let path=[{x,y}];while(q.prev){path.unshift(q);q=q.prev}return legs(p,path)}
+ for(let [a,b] of [[8,0],[0,8],[-8,0],[0,-8],[8,8],[-8,8],[8,-8],[-8,-8]]){
+ let X=q.x+a,Y=q.y+b,K=key(X,Y)
+ if(!seen.has(K)&&free(X,Y)&&free(q.x,Y)&&free(X,q.y)){seen.add(K);queue.push({x:X,y:Y,prev:q})}
+ }}
+ return null
+}
+function plan(list,done){
+ for(let [p,x,y] of list){let path=route(p,x,y);if(!path){cancel();msg('换个空旷的位置再试试');return}p.path=path}
+ task=done
+}
+function start(type,seconds){act=type;duration=time=seconds;people.forEach(p=>p.dir=0);ui()}
+function pair(type,initiator=who){
+ cancel()
+ if(rider)descend()
+ giver=initiator
+ // Only calling summons the other character. All interactions use the click-time initiator.
+ const b=people[type==='call'?1-initiator:initiator],a=people[1-b.id]
+ const sign=b.x>=a.x?1:-1
+ function together(){
+ if(type==='hold'){joinAge=0;joined=true;people.forEach(p=>p.step=0);people.forEach(p=>p.dir=0);ui();msg('牵好啦，一起走吧')}
+ else if(type==='call'){people.forEach(p=>p.dir=0);msg('来啦！')}
+ else start(type,type==='dance'?4.8:3.2)
+ }
+ if(joined){together();return}
+ if(type!=='call'){
+ const gap={hold:46,hug:54,heart:50,flower:62,dance:62}[type]
+ for(const side of [sign,-sign]){
+ const x=a.x+side*gap
+ if(!clearLeg(a,{x,y:a.y}))continue
+ const path=route(b,x,a.y)
+ if(path){b.path=path;task=together;return}
+ }
+ msg('这里太窄啦，换个开阔的地方吧');return
+ }
+ let slots=[]
+ for(let side of [sign,-sign])for(let dx of [0,-40,40,-80,80])for(let dy of [0,-32,32,-64,64,-96,96]){
+ let x=a.x+dx,y=a.y+dy,X=x+side*80
+ if([x,X,(x+X)/2].every(t=>free(t,y)))slots.push({x,y,X,cost:Math.hypot(dx,dy)+Math.abs(X-b.x)*.1})
+ }
+ let s=slots.sort((a,b)=>a.cost-b.cost)[0]
+ if(!s)return msg('请先走到空地上')
+ plan([[a,s.x,s.y],[b,s.X,s.y]],together)
+}
+function swing(){
+ cancel();if(joined)releaseAge=0;joined=false;ui()
+ if(rider===me()){descend();return}
+ let a=me()
+ if(rider){plan([[a,1058,309]],()=>{pushDelay=.24;start('push',.88);a.dir=1});return}
+ const seats=[[a,977,314]],b=other()
+ if(Math.abs(b.x-977)<76&&b.y<418)seats.push([b,1058,309])
+ plan(seats,()=>{if(seats.length>1)b.dir=1;seatAge=0;rider=a;Object.assign(a,{x:977,y:294,dir:0});ui();msg('切换视角，让另一人来推秋千')})
+}
+$('hold').onclick=()=>{
+ const id=who
+ requestAction(()=>{if(joined){cancel();releaseAge=0;joined=false;ui()}else pair('hold',id)})
+}
+$('swing').onclick=()=>requestAction(swing)
+$('extra').onclick=()=>more.hidden=!more.hidden
+for(let key of ['heart','hug','flower','dance','call'])$(key).onclick=()=>{const id=who;requestAction(()=>pair(key,id))}
+world.onclick=e=>{
+ let x=view.l+e.clientX*world.width/innerWidth/view.s,y=view.t+e.clientY*world.height/innerHeight/view.s
+ more.hidden=true
+ if(Math.abs(x-other().x)<42&&y<=other().y&&y>other().y-154)change()
+ else if(x>932&&x<1022&&y>139&&y<300)requestAction(swing)
+}
+addEventListener('keydown',e=>{if(!e.repeat)({KeyE:$('hold'),KeyF:$('swing'),KeyH:$('heart'),Escape:{click:cancel}})[e.code]?.click()})
+function facing(dx,dy){return Math.abs(dx)>Math.abs(dy)?dx>0?3:1:dy>0?0:2}
+function walk(p,dx,dy,dir=facing(dx,dy)){
+ p.dir=dir
+ p.moving=true;p.x+=dx;p.y+=dy;p.step=(p.step+Math.hypot(dx,dy)/22)%8
+}
+function update(dt){
+ for(let p of people)p.moving=false
+ seatAge+=dt;joinAge+=dt;releaseAge+=dt
+ if(landing&&(landing.age+=dt)>.34)landing=null
+ if(time>0&&(time-=dt)<=0){
+ act='';time=0
+ const next=pending;pending=null;if(next)next()
+ }
+ if(pushDelay>0&&(pushDelay-=dt)<=0){phase=0;force=Math.min(1,force+.83)}
+ phase+=dt*3.5;force*=Math.exp(-dt*.42)
+ let held=(a,b)=>Number(keys.has('Arrow'+a)||keys.has('Key'+b))
+ let dx=held('Right','D')-held('Left','A')||joy[0],dy=held('Down','S')-held('Up','W')||joy[1]
+ if(dx||dy){
+ if(task||act)cancel()
+ if(me()===rider)descend()
+ let group=joined?people:[me()],v=dt*235/Math.max(1,Math.hypot(dx,dy))
+ // A blocked step still turns the character. Ignore small sideways thumb drift.
+ const dir=facing(dx,dy)
+ if(!keys.has('ArrowLeft')&&!keys.has('ArrowRight')&&Math.abs(dx)<Math.abs(dy)*.2)dx=0
+ if(!keys.has('ArrowUp')&&!keys.has('ArrowDown')&&Math.abs(dy)<Math.abs(dx)*.2)dy=0
+ dx*=v;dy*=v
+ const ok=(x,y)=>group.every(p=>free(p.x+x,p.y+y)&&(joined||dist({x:p.x+x,y:p.y+y},other())>46||dist(p,other())<=46||p.x>1280&&p.y>=486&&p.y<=522))&&(!joined||free((me().x+other().x)/2+x,me().y+y))
+ if(!ok(dx,0))dx=0
+ if(!ok(dx,dy))dy=0
+ for(const p of group){
+ if(dx||dy)walk(p,dx,dy,dir)
+ else p.dir=dir
+ }
+ }else if(task){
+ for(let p of people){
+ let remaining=0,prev=p
+ for(const q of p.path){remaining+=dist(prev,q);prev=q}
+ let amount=dt*Math.min(255,80+remaining*2.8)
+ while(amount>0&&p.path.length){let q=p.path[0],d=dist(p,q),r=Math.min(1,amount/(d||1))
+ if(d>.001)walk(p,(q.x-p.x)*r,(q.y-p.y)*r,q.dir)
+ if(amount>=d)p.path.shift()
+ amount-=d}
+ }
+ if(people.every(p=>!p.path.length)){let done=task;task=null;people.forEach(p=>p.moving=false);done()}
+ }
+ let k=1-Math.exp(-dt*8)
+ const focus=act&&act!=='push'?ease(Math.min(duration-time,time)/.42):0
+ cx+=(me().x+(other().x-me().x)*.5*focus-cx)*k;cy+=(me().y-cy)*k
+}
+const petals=Array.from({length:39},()=>[Math.random()*1580,Math.random()*930,30+Math.random()*46])
+function rect(a,b,l,k,c){ctx.fillStyle=c;ctx.fillRect(Math.round(a),Math.round(b),l,k)}
+function pixel(x,y,pattern,palette,size){
+ pattern.forEach((r,j)=>[...r].forEach((k,i)=>{if(palette[k])rect(x+(i-r.length/2)*size,y+j*size,size,size,palette[k])}))
+}
+function love(x,y,z){pixel(x,y,['.oo...oo.','orroomrro','owrrrrrro','orrrrrrro','.orrrrro.','..orrro..','...oro...','....o....'],{o:'#81203b',r:'#ff4264',w:'#fff2ec',m:'#ff8e8e'},z)}
+function render(p,t){
+ let {x,y,id,dir,moving,step}=p,frame=Math.floor(step)
+ ctx.save()
+ // Snap to physical pixels so nearest-neighbor sprite columns stay stable.
+ const matrix=ctx.getTransform()
+ if(matrix.b===0&&matrix.c===0){
+ matrix.e=Math.round(matrix.e+matrix.a*x);matrix.f=Math.round(matrix.f+matrix.d*y)
+ ctx.setTransform(matrix)
+ }else ctx.translate(x,y)
+ if(dir===0){
+ const top=id?55:100,h=id?1355:1283,height=id?132:140,s=height/h,cut=id?1137:964,img=pics[5+id]
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
+ let bob=moving?Math.round(2*Math.sin(frame*Math.PI/2)):0
+ function part(a,b,w,h,X,Y,W,H){ctx.drawImage(img,a,b,w,h,X,Y,W,H)}
+ if(!moving)part(0,top,1086,h,-543*s,-height,1086*s,height)
+ else{
+ for(let j=0;j<2;j++){
+ let lift=moving?Math.max(0,(j?1:-1)*Math.cos(frame*Math.PI/4))*12:0
+ let end=-lift,start=(cut-top)*s-height+bob
+ part(j*543,cut,543,h+top-cut,(j-1)*543*s,start,543*s,end-start)
+ }
+ ctx.save()
+ part(0,top,1086,cut-top,-543*s,-height+bob,1086*s,(cut-top)*s+.5)
+ ctx.restore()
+ }
+ }else ctx.drawImage(pics[(moving?1:3)+id],(moving?frame:dir)*48,moving?dir*80:0,48,80,-48,-152,96,160)
+ ctx.restore()
+}
+// The joined pose is a complete illustration. Only feet use the walk cycle.
+function drawTogether(A,B,M,Y){
+ const flip=A.id===1,d=flip?[0,3,2,1][A.dir]:A.dir
+ const [top,bottom,boy,girl]=[[106,1382,356,730],[111,1368,352,694],[98,1384,305,746],[111,1368,322,725]][d]
+ const img=pics[7+d],k=140/(bottom-top),mid=(boy+girl)/2
+ const frame=Math.floor(A.step),bob=A.moving?Math.round(1.5*Math.sin(frame*Math.PI/2)):0
+ ctx.save()
+ ctx.translate(Math.round(M),Math.round(Y))
+ if(flip)ctx.scale(-1,1)
+ ctx.imageSmoothingEnabled=true
+ ctx.imageSmoothingQuality='high'
+ if(!A.moving)ctx.drawImage(img,0,top,1086,bottom-top,-mid*k,-140,1086*k,140)
+ else {
+ for(let id=0;id<2;id++){
+ const x=((id?girl:boy)-mid)*k,cut=(id?25:40)-bob
+ ctx.save()
+ ctx.beginPath();ctx.rect(x-23,-cut-2,46,46);ctx.clip()
+ ctx.imageSmoothingEnabled=false
+ ctx.drawImage(pics[1+id],frame*48,d*80,48,80,x-48,-152,96,160)
+ ctx.restore()
+ }
+ ctx.beginPath();ctx.moveTo(-90,-155);ctx.lineTo(90,-155);ctx.lineTo(90,-25+bob)
+ ctx.lineTo(-3,-25+bob);ctx.lineTo(-3,-40+bob);ctx.lineTo(-90,-40+bob);ctx.closePath();ctx.clip()
+ ctx.drawImage(img,0,top,1086,bottom-top,-mid*k,-140+bob,1086*k,140)
+ }
+ ctx.restore()
+}
+// Art coordinates are measured on the transparent 1086 x 1448 masters.
+// Center, top, sole, displayed height. Each pose includes its own hands.
+const poses={
+ hug:[11,510,105,1370,139], heart:[12,538,103,1381,141],
+ flower0:[13,539,125,1371,140],flower1:[14,544,136,1372,140],
+ dance0:[15,545,149,1333,137],dance1:[16,535,105,1340,141],dance2:[17,542,122,1378,142],
+ sit0:[18,541,118,1304,126],sit1:[19,541,80,1355,122],
+ push0:[20,581,98,1372,139],push1:[21,564,90,1381,132]
+}
+function stamp(key,x,y,mirror=false){
+ const [index,center,top,sole,h]=poses[key],k=h/(sole-top)
+ ctx.save();ctx.translate(x,y);if(mirror)ctx.scale(-1,1)
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
+ ctx.drawImage(pics[index],-center*k,-sole*k,1086*k,1448*k)
+ ctx.restore()
+}
+function shade(x,y,r){
+ ctx.fillStyle='#53251150';ctx.beginPath();ctx.ellipse(x,y-3,r,8,0,0,Math.PI*2);ctx.fill()
+}
+// Composite two poses locally with premultiplied alpha, keeping the background out.
+const poseLayer=document.createElement('canvas')
+poseLayer.width=480;poseLayer.height=460
+const layer=poseLayer.getContext('2d')
+function mix(x,y,k,from,to){
+ if(k<=0){from();return}
+ if(k>=1){to();return}
+ const main=ctx
+ layer.resetTransform();layer.clearRect(0,0,480,460)
+ layer.setTransform(2,0,0,2,240-2*x,380-2*y)
+ layer.imageSmoothingEnabled=false
+ ctx=layer
+ try{
+ layer.globalAlpha=1-k;from()
+ layer.globalCompositeOperation='lighter';layer.globalAlpha=k;to()
+ }finally{
+ ctx=main;layer.globalAlpha=1;layer.globalCompositeOperation='source-over'
+ }
+ ctx.drawImage(poseLayer,x-120,y-190,240,230)
+}
+function perform(A,B,M,Y,t){
+ const elapsed=duration-time,dancing=act==='dance',side=act!=='heart'
+ const edge=Math.min(elapsed,time),entering=elapsed<time
+ const ready=reduced.matches?1:ease(edge/.36),blend=reduced.matches?1:ease((edge-.226)/.055)
+ const reach={hug:16,heart:20,flower:28,dance:25}[act]
+ const gap=(B.x-A.x)/2,spacing=gap+(reach-gap)*ready
+ const beat=Math.max(0,(pending?duration-Math.min(duration/2,.36):elapsed)-.3)/2.1
+ const x=M+(dancing?Math.sin(beat*2*Math.PI)*7*ready:0)
+ const y=Y-(dancing?Math.abs(Math.sin(beat*4*Math.PI))*3*ready:0)
+ shade(x,Y,spacing+20)
+ function prepare(){
+ if(joined&&(!side||edge<.09)){drawTogether(A,B,M,Y);return}
+ for(const [p,sign] of [[A,-1],[B,1]]){
+ const stepIn=side&&(entering||edge>.04)&&edge<.34
+ render({...p,x:M+sign*spacing,y:Y+Math.sin(ready*Math.PI)*2,dir:stepIn?(sign<0?3:1):0,
+ moving:stepIn&&Math.abs(gap-reach)>4,step:entering?ready*3:4-ready*3},t)
+ }}
+ const flip=A.id===1
+ const show=name=>()=>stamp(name,x,y,flip)
+ if(dancing){
+ const sequence=[0,0,1,2,1,0,0],pos=beat*sequence.length,i=Math.floor(pos)%sequence.length
+ const a=sequence[i],b=sequence[(i+1)%sequence.length]
+ const turn=a===b?0:ease((pos%1-.84)/.16)
+ if(blend===1)mix(x,Y,turn,show('dance'+a),show('dance'+b))
+ else mix(x,Y,blend,prepare,show('dance'+(turn<.5?a:b)))
+ }else mix(x,Y,blend,prepare,show(act==='flower'?'flower'+giver:act))
+ if((act==='hug'||act==='flower')&&blend===1){
+ ctx.save();ctx.globalAlpha=ease((edge-.31)/.22)
+ love(x,Y-163-12*ease((elapsed-.3)/.65)+Math.sin(t/170)*3,3);ctx.restore()
+ }
+}
+function occupiedSwing(person,t,leaving=false){
+ // Cover the baked-in empty seat with adjacent foliage, keeping branch anchors.
+ ctx.drawImage(pics[0],1024,247,74,29,941,247,74,29)
+ for(let x of [950,994])ctx.drawImage(pics[0],x-14,161,13,89,x,161,13,89)
+ const age=leaving?landing.age:seatAge
+ const q=reduced.matches?1:ease(age/.32),lift=leaving?1-q:q
+ const angle=leaving?landing.angle*lift:.235*force*Math.sin(phase)
+ shade(977-110*Math.sin(angle),308,32)
+ mix(977,310,ease((lift-.28)/.46),()=>{
+ ctx.drawImage(pics[0],941,161,74,115,941,161,74,115)
+ render({...person,x:977,y:315-31*lift,dir:0,moving:false},t)
+ },()=>{
+ ctx.save();ctx.translate(977,153);ctx.rotate(angle)
+ stamp('sit'+person.id,0,(person.id?120:124)+10*(1-lift))
+ ctx.restore()
+ })
+}
+function actors(pair,A,B,M,Y,t){
+ if(act&&act!=='push'){perform(A,B,M,Y,t);return}
+ if(joined||releaseAge<.16&&!task&&!A.moving&&!B.moving&&Math.abs(A.x-B.x)<49&&Math.abs(A.y-B.y)<2){
+ shade(M,Y,48)
+ const k=reduced.matches||A.moving||B.moving?Number(joined):joined?ease(joinAge/.16):1-ease(releaseAge/.16)
+ mix(M,Y,k,()=>{render(A,t);render(B,t)},()=>drawTogether(A,B,M,Y));return
+ }
+ if(rider)occupiedSwing(rider,t)
+ for(let p of pair.slice().sort((a,b)=>a.y-b.y)){
+ if(p.real===rider)continue
+ if(landing&&p.id===landing.id&&!p.moving&&!task&&!rider){occupiedSwing(p,t,true);continue}
+ if(act==='push'){
+ const contact=ease(Math.min(1,(.88-time)/.23,time/.48))
+ const x=p.x-(p.id?19:15)*contact
+ shade(x,p.y,31);mix(x,p.y,ease(Math.min(.88-time,time)/.14),()=>render(p,t),()=>stamp('push'+p.id,x,p.y))
+ }else{shade(p.x,p.y,31);render(p,t)}
+ }
+}
+function draw(t){
+ let dt=Math.min(.05,(t-last)/1000);last=t;update(dt)
+ let w=world.width,h=world.height,s=Math.max(w/1120,h/616),cw=w/s,ch=h/s
+ let left=clamp(cx-cw*.5,0,1672-cw),top=clamp(cy-ch*.59,0,941-ch)
+ view={l:left,t:top,s}
+ ctx.setTransform(s,0,0,s,-Math.round(left*s),-Math.round(top*s));ctx.drawImage(pics[0],0,0)
+ for(let i=0;i<23;i++){let b=(i*131+t*.035)%941;if(b>435&&b<578)continue;let a=1436+55*Math.sin(i*22)+24*Math.sin(b/87);rect(a,b,10+6*Math.sin(i+t/300),3,'#d7ffffaa')}
+ let pair=people.map(p=>({...p,real:p})).sort((a,b)=>a.x-b.x),[A,B]=pair,M=(A.x+B.x)/2,Y=A.y
+ actors(pair,A,B,M,Y,t)
+ for(let [a,b,v] of petals){let j=(b+t*v/1600)%941,k=(a+t*v/2900+Math.sin(j/35)*17)%1672;rect(k,j,7,4,'#ffacb5');rect(k+3,j-3,5,4,'#ffe3eb')}
+ let p=pair.find(p=>p.id===who)
+ ctx.save();ctx.globalAlpha=act?1-ease(Math.min(duration-time,time)/.16):1;pixel(p.real===rider?977:p.x,p.real===rider?125:p.y-171+Math.sin(t/220)*3,['ooooooo','oyyyyyo','.oyyyo.','..oyo..','...o...'],{o:'#783219',y:'#ffea70'},4)
+ ctx.restore();requestAnimationFrame(draw)
+}
+Promise.all(pics.map(a=>a.decode())).then(()=>{portrait();ui();requestAnimationFrame(draw)})
+
+
+
+
+
+
+</script></html>
