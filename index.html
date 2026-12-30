@@ -12,8 +12,8 @@ header,#full{top:max(14px,env(safe-area-inset-top))}header{left:var(--l);letter-
 #pad{bottom:var(--b);left:var(--l);width:clamp(98px,24vmin,164px);aspect-ratio:1;border-radius:50%;background:#50281975;border:3px solid #fff2b4ce;box-shadow:0 0 0 3px #41251e94,inset 0 0 0 4px #562c204a;cursor:grab}
 #pad i{position:absolute;inset:6%;clip-path:polygon(50% 0,58% 10%,42% 10%);background:#fff5c7}
 #stick{position:absolute;inset:27%;border:3px solid #653625;border-radius:50%;background:#ffdb8b;box-shadow:inset 0 4px #fff0bf,inset 0 -5px #df9349,0 4px #542e2399}
-#tip{display:none}
-@media(orientation:portrait){#tip{display:block;position:absolute;top:70px;width:100%;text-align:center;color:white;text-shadow:1px 2px 2px #261b13;font-size:15px;pointer-events:none}}
+
+
 #swap{bottom:auto;top:max(14px,env(safe-area-inset-top));right:calc(var(--r) + max(52px,3.5em));height:3em;min-height:42px;font-size:max(14px,var(--u))}
 #actions,#more{position:absolute;right:var(--r);bottom:var(--b);display:flex;gap:9px;font-size:clamp(14px,2.65vmin,19px)}
 #actions button,#more button{position:static;min-height:44px;padding:0 .78em}
@@ -22,16 +22,21 @@ header,#full{top:max(14px,env(safe-area-inset-top))}header{left:var(--l);letter-
 #hold{background:#ffb492;box-shadow:inset 0 3px #ffdfaf,inset 0 -4px #df7150,0 3px #763822}
 #msg{position:absolute;top:16px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fffadd;background:#3b201dd9;padding:.55em 1em;border-radius:7px;pointer-events:none}
 #msg:empty{display:none}
-@media(max-width:730px){#msg{top:64px}#actions{gap:5px}#actions button{padding:0 .5em}}
-@media(orientation:portrait){#actions{display:grid;grid-template-columns:1fr 1fr}#more{bottom:132px}#tip{top:100px}}
-@media(max-height:430px){#pad{width:93px}header{font-size:14px}}
+@container(max-width:730px){#msg{top:64px}#actions{gap:5px}#actions button{padding:0 .5em}}
+
+@container(max-height:430px){#pad{width:93px}header{font-size:14px}}
+
+html{overflow:hidden}
+body{position:fixed;inset:0 auto auto 0;container-type:size;transform-origin:0 0}
+body.sideways{transform:rotate(90deg) translateY(-100%);--l:max(18px,env(safe-area-inset-top));--r:max(18px,env(safe-area-inset-bottom));--b:max(16px,env(safe-area-inset-left))}
+body.sideways header,body.sideways #full,body.sideways #swap{top:max(14px,env(safe-area-inset-right))}
 </style>
 <canvas id="world"></canvas>
 <header><svg viewBox="0 0 20 20"><path fill="#bf5e20" d="M9 0h2v3H9zM9 17h2v3H9zM0 9h3v2H0zM17 9h3v2h-3zM3 3h2v2H3zM15 3h2v2h-2zM3 15h2v2H3zM15 15h2v2h-2zM7 4h6v2h2v2h1v5h-2v2h-2v1H8v-1H6v-2H4V8h1V6h2z"/><path fill="#ffb518" d="M7 6h6v2h1v5h-2v1H8v-1H6V8h1z"/><path fill="#fff9af" d="M7 8h2V7h2v2H9v2H7z"/></svg>樱溪农场</header>
 <button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 20 20"><path d="M2 2h6v2H4v4H2zM12 2h6v6h-2V4h-4zM2 12h2v4h4v2H2zM16 12h2v6h-6v-2h4z"/></svg></button>
 <div id="pad" aria-label="移动摇杆"><i></i><i style="transform:rotate(90deg)"></i><i style="transform:rotate(180deg)"></i><i style="transform:rotate(270deg)"></i><div id="stick"></div></div>
 <button id="swap" title="切换角色 (Q)"><canvas id="face" width="32" height="32"></canvas><svg viewBox="0 0 20 20"><path d="M2 5h11V2l5 4-5 4V7H2zM18 13H7v-3l-5 4 5 4v-3h11z"/></svg><span>切换角色</span></button>
-<div id="tip">横屏体验更好</div>
+
 <div id="actions"><button id="hold">牵手</button><button id="heart">比心</button><button id="swing">坐秋千</button><button id="extra">互动 ▴</button></div>
 <div id="more" hidden><button id="hug">抱抱</button><button id="flower">送花</button><button id="dance">双人舞</button><button id="call">叫过来</button></div>
 <div role="status" id="msg"></div>
@@ -40,14 +45,26 @@ let $=id=>document.getElementById(id),world=$('world'),ctx=world.getContext('2d'
 let who=0,keys=new Set(),joy=[0,0],pointer=null,flash=-1,last=0
 let pics=['farm','boy','girl','boyIdle','girlIdle','b','g','牵手/down','牵手/left','牵手/up','牵手/right','互动/hug','互动/chest','互动/flower0','互动/flower1','互动/dance0','互动/dance1','互动/dance2','互动/sit0','互动/sit1','互动/push0','互动/push1'].map(n=>{let a=new Image;a.src=n+'.png';return a})
 const clamp=(a,l,h)=>Math.max(l,Math.min(a,h))
-function resize(){let r=Math.min(2,devicePixelRatio);world.width=innerWidth*r;world.height=innerHeight*r;ctx.imageSmoothingEnabled=false}
+const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+let sideways=false,gameWidth,gameHeight
+function resize(){
+ const rotate=mobile&&innerHeight>innerWidth
+ if(rotate!==sideways){stop();keys.clear()}
+ sideways=rotate
+ gameWidth=rotate?innerHeight:innerWidth;gameHeight=rotate?innerWidth:innerHeight
+ document.body.classList.toggle('sideways',rotate)
+ document.body.style.width=gameWidth+'px';document.body.style.height=gameHeight+'px'
+ const r=Math.min(2,devicePixelRatio)
+ world.width=gameWidth*r;world.height=gameHeight*r;ctx.imageSmoothingEnabled=false
+}
+if(mobile)screen.orientation?.lock?.('landscape').catch(()=>{})
 resize();addEventListener('resize',resize)
 function portrait(){let c=$('face').getContext('2d');c.clearRect(0,0,32,32);c.imageSmoothingQuality="high";c.drawImage(pics[6-who],225,who?54:3,636,636,0,0,32,32);swap.ariaLabel=who?'切换到男生':'切换到女生'}
 swap.onclick=change
 if(!document.fullscreenEnabled)full.hidden=true,full.style.display='none'
 full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen();await screen.orientation?.lock?.('landscape')}}catch{}}
 document.onfullscreenchange=()=>{full.title=full.ariaLabel=document.fullscreenElement?'退出全屏':'全屏'}
-function move(e){if(pointer!==e.pointerId)return;let r=pad.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,m=Math.hypot(a,b),z=r.width*.28,k=Math.max(m,z);joy=m<6?[0,0]:[a/k,b/k];stick.style.transform='translate('+joy[0]*z+'px,'+joy[1]*z+'px)'}
+function move(e){if(pointer!==e.pointerId)return;let r=pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,a=sideways?dy:dx,b=sideways?-dx:dy,m=Math.hypot(a,b),z=r.width*.28,k=Math.max(m,z);joy=m<6?[0,0]:[a/k,b/k];stick.style.transform='translate('+joy[0]*z+'px,'+joy[1]*z+'px)'}
 pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e)}
 pad.onpointermove=move
 function stop(){pointer=null;joy=[0,0];stick.style.transform='none'}
@@ -180,7 +197,8 @@ $('swing').onclick=()=>requestAction(swing)
 $('extra').onclick=()=>more.hidden=!more.hidden
 for(let key of ['heart','hug','flower','dance','call'])$(key).onclick=()=>{const id=who;requestAction(()=>pair(key,id))}
 world.onclick=e=>{
- let x=view.l+e.clientX*world.width/innerWidth/view.s,y=view.t+e.clientY*world.height/innerHeight/view.s
+ const px=sideways?e.clientY:e.clientX,py=sideways?gameHeight-e.clientX:e.clientY
+ let x=view.l+px*world.width/gameWidth/view.s,y=view.t+py*world.height/gameHeight/view.s
  more.hidden=true
  if(Math.abs(x-other().x)<42&&y<=other().y&&y>other().y-154)change()
  else if(x>932&&x<1022&&y>139&&y<300)requestAction(swing)
